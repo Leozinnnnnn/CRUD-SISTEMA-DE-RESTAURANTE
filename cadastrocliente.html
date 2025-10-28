@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cadastro de Clientes</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <style>
+    body { background-color: #fff8f0; }
+    .container { margin-top: 50px; }
+    .card-header { background-color: #d35400; color: white; }
+    .btn-primary { background-color: #d35400; border: none; }
+    .btn-primary:hover { background-color: #e67e22; }
+    table th { background-color: #d35400; color: white; }
+    .btn-edit { margin-right: 5px; }
+    .action-buttons { white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark" style="background-color: #d35400;">
+  <div class="container d-flex justify-content-between">
+    <a class="navbar-brand" href="#">Clientes</a>
+    <div class="d-flex gap-2">
+      <a href="cadastrocliente.html" class="btn btn-light btn-sm">Clientes</a>
+      <a href="cadastrorestaurante.html" class="btn btn-light btn-sm">Restaurantes</a>
+      <a href="cadastroreserva.html" class="btn btn-light btn-sm">Reservas</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="card">
+    <div class="card-header text-center">
+      <h2>Cadastro de Clientes</h2>
+    </div>
+    <div class="card-body">
+      <form id="clienteForm" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Nome</label>
+          <input type="text" class="form-control" id="nome" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">CPF</label>
+          <input type="text" class="form-control" id="cpf" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">E-mail</label>
+          <input type="email" class="form-control" id="email" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Telefone</label>
+          <input type="tel" class="form-control" id="telefone" required />
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary" id="submitButton">Cadastrar Cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="mt-5">
+    <h3 class="text-center">Lista de Clientes</h3>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nome</th>
+            <th>CPF</th>
+            <th>Email</th>
+            <th>Telefone</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="clienteTable">
+          <tr>
+            <td colspan="6" class="text-center">Nenhum cliente cadastrado</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Função para formatar CPF
+  function formatarCPF(cpf) {
+    if (!cpf) return '';
+    cpf = cpf.replace(/\D/g, '');
+    return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  }
+
+  // Função para carregar a lista de clientes
+  async function carregarClientes() {
+    try {
+      const resposta = await fetch("http://localhost:3000/clientes");
+      if (!resposta.ok) {
+        const erro = await resposta.json();
+        throw new Error(erro.erro || 'Erro ao carregar clientes');
+      }
+      const clientes = await resposta.json();
+      const tbody = document.getElementById("clienteTable");
+      tbody.innerHTML = "";
+
+      if (clientes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center">Nenhum cliente cadastrado</td></tr>`;
+        return;
+      }
+
+      clientes.forEach((cliente, index) => {
+        const linha = `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${cliente.nome || 'N/A'}</td>
+            <td>${formatarCPF(cliente.cpf)}</td>
+            <td>${cliente.email || 'N/A'}</td>
+            <td>${cliente.telefone || 'N/A'}</td>
+            <td class="action-buttons">
+              <button class="btn btn-sm btn-warning btn-edit" data-id="${cliente.id}">Editar</button>
+              <button class="btn btn-sm btn-danger btn-delete" data-id="${cliente.id}">Excluir</button>
+            </td>
+          </tr>
+        `;
+        tbody.innerHTML += linha;
+      });
+    } catch (error) {
+      console.error('Erro ao carregar clientes:', error);
+      alert("Erro ao carregar clientes: " + error.message);
+    }
+  }
+
+  // Função para limpar o formulário
+  function limparFormulario() {
+    document.getElementById("clienteForm").reset();
+    document.getElementById("clienteForm").removeAttribute('data-editing-id');
+    document.getElementById("submitButton").textContent = "Cadastrar Cliente";
+  }
+
+  // Evento de submit do formulário
+  document.getElementById("clienteForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const nome = document.getElementById("nome").value;
+    const cpf = document.getElementById("cpf").value;
+    const email = document.getElementById("email").value;
+    const telefone = document.getElementById("telefone").value;
+
+    if (!nome || !cpf || !email || !telefone) {
+      alert("Por favor, preencha todos os campos!");
+      return;
+    }
+
+    const cliente = { nome, cpf, email, telefone };
+
+    try {
+      const editingId = this.dataset.editingId;
+      let resposta;
+
+      if (editingId) {
+        // Edição de cliente existente
+        resposta = await fetch(`http://localhost:3000/clientes/${editingId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cliente),
+        });
+
+        if (!resposta.ok) {
+          const erro = await resposta.json();
+          throw new Error(erro.erro || 'Erro ao atualizar cliente');
+        }
+
+        alert("✅ Cliente atualizado com sucesso!");
+      } else {
+        // Criação de novo cliente
+        resposta = await fetch("http://localhost:3000/clientes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cliente),
+        });
+
+        if (!resposta.ok) {
+          const erro = await resposta.json();
+          throw new Error(erro.erro || 'Erro ao criar cliente');
+        }
+
+        alert("✅ Cliente cadastrado com sucesso!");
+      }
+
+      limparFormulario();
+      await carregarClientes();
+    } catch (error) {
+      console.error('Erro no submit:', error);
+      alert("❌ Erro: " + error.message);
+    }
+  });
+
+  // Evento de clique na tabela (para editar/excluir)
+  document.getElementById("clienteTable").addEventListener("click", async function (e) {
+    // Exclusão de cliente
+    if (e.target.classList.contains("btn-delete")) {
+      const id = e.target.getAttribute("data-id");
+      if (confirm("Tem certeza que deseja excluir este cliente?")) {
+        try {
+          const res = await fetch(`http://localhost:3000/clientes/${id}`, { 
+            method: "DELETE" 
+          });
+
+          if (!res.ok) {
+            const erro = await res.json();
+            throw new Error(erro.erro || 'Erro ao excluir cliente');
+          }
+
+          alert("✅ Cliente excluído com sucesso!");
+          await carregarClientes();
+        } catch (error) {
+          console.error('Erro ao excluir:', error);
+          alert("❌ Erro ao excluir cliente: " + error.message);
+        }
+      }
+    }
+    // Edição de cliente
+    else if (e.target.classList.contains("btn-edit")) {
+      const id = e.target.getAttribute("data-id");
+      
+      try {
+        const res = await fetch(`http://localhost:3000/clientes/${id}`);
+        
+        if (!res.ok) {
+          const erro = await res.json();
+          throw new Error(erro.erro || 'Erro ao buscar dados do cliente');
+        }
+
+        const cliente = await res.json();
+
+        // Preenche o formulário com os dados do cliente
+        document.getElementById("nome").value = cliente.nome;
+        document.getElementById("cpf").value = cliente.cpf;
+        document.getElementById("email").value = cliente.email;
+        document.getElementById("telefone").value = cliente.telefone;
+        
+        // Atualiza o formulário para modo edição
+        document.getElementById("clienteForm").dataset.editingId = id;
+        
+        // Altera o texto do botão para "Atualizar Cliente"
+        document.getElementById("submitButton").textContent = "Atualizar Cliente";
+        
+        // Rolagem suave para o formulário
+        document.querySelector('.card').scrollIntoView({ behavior: 'smooth' });
+      } catch (error) {
+        console.error('Erro ao editar:', error);
+        alert("❌ Erro ao carregar cliente para edição: " + error.message);
+      }
+    }
+  });
+
+  // Carrega os clientes quando a página é carregada
+  document.addEventListener("DOMContentLoaded", carregarClientes);
+</script>
+
+</body>
+</html>

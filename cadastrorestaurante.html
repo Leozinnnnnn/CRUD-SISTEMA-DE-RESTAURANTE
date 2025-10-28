@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistema de Restaurante</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <style>
+    body { background-color: #fff8f0; }
+    .container { margin-top: 50px; }
+    .card-header { background-color: #d35400; color: white; }
+    .btn-primary { background-color: #d35400; border: none; }
+    .btn-primary:hover { background-color: #e67e22; }
+    table th { background-color: #d35400; color: white; }
+    .btn-edit { margin-right: 5px; }
+    .action-buttons { white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark" style="background-color: #d35400;">
+  <div class="container d-flex justify-content-between">
+    <a class="navbar-brand" href="#">Restaurantes</a>
+    <div class="d-flex gap-2">
+      <a href="cadastrocliente.html" class="btn btn-light btn-sm">Clientes</a>
+      <a href="cadastrorestaurante.html" class="btn btn-light btn-sm">Restaurantes</a>
+      <a href="cadastroreserva.html" class="btn btn-light btn-sm">Reservas</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="card">
+    <div class="card-header text-center">
+      <h2>Cadastro de Restaurantes</h2>
+    </div>
+    <div class="card-body">
+      <form id="restauranteForm" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Nome do Restaurante</label>
+          <input type="text" class="form-control" id="nome" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Endereço</label>
+          <input type="text" class="form-control" id="endereco" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Telefone</label>
+          <input type="tel" class="form-control" id="telefone" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Tipo de Cozinha</label>
+          <input type="text" class="form-control" id="cozinha" required />
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary" id="submitButton">Cadastrar Restaurante</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="mt-5">
+    <h3 class="text-center">Lista de Restaurantes</h3>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nome</th>
+            <th>Endereço</th>
+            <th>Telefone</th>
+            <th>Tipo de Cozinha</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="restauranteTable">
+          <tr>
+            <td colspan="6" class="text-center">Nenhum restaurante cadastrado</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Função para carregar a lista de restaurantes
+  async function carregarRestaurantes() {
+    try {
+      const resposta = await fetch("http://localhost:3000/restaurantes");
+      if (!resposta.ok) {
+        const erro = await resposta.json();
+        throw new Error(erro.erro || 'Erro ao carregar restaurantes');
+      }
+      const restaurantes = await resposta.json();
+      const tbody = document.getElementById("restauranteTable");
+      tbody.innerHTML = "";
+
+      if (restaurantes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center">Nenhum restaurante cadastrado</td></tr>`;
+        return;
+      }
+
+      restaurantes.forEach((restaurante, index) => {
+        const linha = `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${restaurante.nome || 'N/A'}</td>
+            <td>${restaurante.endereco || 'N/A'}</td>
+            <td>${restaurante.telefone || 'N/A'}</td>
+            <td>${restaurante.cozinha || 'N/A'}</td>
+            <td class="action-buttons">
+              <button class="btn btn-sm btn-warning btn-edit" data-id="${restaurante.id}">Editar</button>
+              <button class="btn btn-sm btn-danger btn-delete" data-id="${restaurante.id}">Excluir</button>
+            </td>
+          </tr>
+        `;
+        tbody.innerHTML += linha;
+      });
+    } catch (error) {
+      console.error('Erro ao carregar restaurantes:', error);
+      alert("Erro ao carregar restaurantes: " + error.message);
+    }
+  }
+
+  // Função para limpar o formulário
+  function limparFormulario() {
+    document.getElementById("restauranteForm").reset();
+    document.getElementById("restauranteForm").removeAttribute('data-editing-id');
+    document.getElementById("submitButton").textContent = "Cadastrar Restaurante";
+  }
+
+  // Evento de submit do formulário
+  document.getElementById("restauranteForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const nome = document.getElementById("nome").value;
+    const endereco = document.getElementById("endereco").value;
+    const telefone = document.getElementById("telefone").value;
+    const cozinha = document.getElementById("cozinha").value;
+
+    if (!nome || !endereco || !telefone || !cozinha) {
+      alert("Por favor, preencha todos os campos!");
+      return;
+    }
+
+    const restaurante = { nome, endereco, telefone, cozinha };
+
+    try {
+      const editingId = this.dataset.editingId;
+      let resposta;
+
+      if (editingId) {
+        // Edição de restaurante existente
+        resposta = await fetch(`http://localhost:3000/restaurantes/${editingId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(restaurante),
+        });
+
+        if (!resposta.ok) {
+          const erro = await resposta.json();
+          throw new Error(erro.erro || 'Erro ao atualizar restaurante');
+        }
+
+        alert("✅ Restaurante atualizado com sucesso!");
+      } else {
+        // Criação de novo restaurante
+        resposta = await fetch("http://localhost:3000/restaurantes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(restaurante),
+        });
+
+        if (!resposta.ok) {
+          const erro = await resposta.json();
+          throw new Error(erro.erro || 'Erro ao criar restaurante');
+        }
+
+        alert("✅ Restaurante cadastrado com sucesso!");
+      }
+
+      limparFormulario();
+      await carregarRestaurantes();
+    } catch (error) {
+      console.error('Erro no submit:', error);
+      alert("❌ Erro: " + error.message);
+    }
+  });
+
+  // Evento de clique na tabela (para editar/excluir)
+  document.getElementById("restauranteTable").addEventListener("click", async function (e) {
+    // Exclusão de restaurante
+    if (e.target.classList.contains("btn-delete")) {
+      const id = e.target.getAttribute("data-id");
+      if (confirm("Tem certeza que deseja excluir este restaurante?")) {
+        try {
+          const res = await fetch(`http://localhost:3000/restaurantes/${id}`, { 
+            method: "DELETE" 
+          });
+
+          if (!res.ok) {
+            const erro = await res.json();
+            throw new Error(erro.erro || 'Erro ao excluir restaurante');
+          }
+
+          alert("✅ Restaurante excluído com sucesso!");
+          await carregarRestaurantes();
+        } catch (error) {
+          console.error('Erro ao excluir:', error);
+          alert("❌ Erro ao excluir restaurante: " + error.message);
+        }
+      }
+    }
+    // Edição de restaurante
+    else if (e.target.classList.contains("btn-edit")) {
+      const id = e.target.getAttribute("data-id");
+      
+      try {
+        const res = await fetch(`http://localhost:3000/restaurantes/${id}`);
+        
+        if (!res.ok) {
+          const erro = await res.json();
+          throw new Error(erro.erro || 'Erro ao buscar dados do restaurante');
+        }
+
+        const restaurante = await res.json();
+
+        // Preenche o formulário com os dados do restaurante
+        document.getElementById("nome").value = restaurante.nome;
+        document.getElementById("endereco").value = restaurante.endereco;
+        document.getElementById("telefone").value = restaurante.telefone;
+        document.getElementById("cozinha").value = restaurante.cozinha;
+        
+        // Atualiza o formulário para modo edição
+        document.getElementById("restauranteForm").dataset.editingId = id;
+        
+        // Altera o texto do botão para "Atualizar Restaurante"
+        document.getElementById("submitButton").textContent = "Atualizar Restaurante";
+        
+        // Rolagem suave para o formulário
+        document.querySelector('.card').scrollIntoView({ behavior: 'smooth' });
+      } catch (error) {
+        console.error('Erro ao editar:', error);
+        alert("❌ Erro ao carregar restaurante para edição: " + error.message);
+      }
+    }
+  });
+
+  // Carrega os restaurantes quando a página é carregada
+  document.addEventListener("DOMContentLoaded", carregarRestaurantes);
+</script>
+
+</body>
+</html>
